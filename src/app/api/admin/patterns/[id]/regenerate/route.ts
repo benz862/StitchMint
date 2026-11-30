@@ -6,8 +6,10 @@ import {
   buildZipForPattern,
   downloadOriginalBufferForGeneration,
   hydratePatternFromSnapshot,
+  regenerateStaleBookmarkPattern,
   uploadZipPackage,
   type PatternSettings,
+  type StoredPatternRowForZip,
 } from "@/lib/pattern-service";
 import { STORAGE_BUCKETS } from "@/lib/buckets";
 import type { PatternResult } from "@/lib/pattern-engine";
@@ -70,7 +72,10 @@ export async function POST(_request: Request, ctx: { params: Promise<{ id: strin
     fabricCount: Number(pattern.fabric_count ?? 14),
   };
 
-  const zip = await buildZipForPattern(original, settings, hydrated);
+  /** Same stale-bookmark rule as the customer ZIP paths: regenerate the grid at 32 × 96 rather
+   * than repackaging a pre-fix tier-width snapshot. The stored row/snapshot are left as-is. */
+  const regenerated = await regenerateStaleBookmarkPattern(pattern as StoredPatternRowForZip, original);
+  const zip = await buildZipForPattern(original, settings, regenerated ?? hydrated);
   const zipPath = await uploadZipPackage(id, zip);
   await admin.from("patterns").update({ zip_file_url: zipPath, generation_error: null }).eq("id", id);
 

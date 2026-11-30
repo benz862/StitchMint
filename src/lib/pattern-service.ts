@@ -1,4 +1,4 @@
-import type { DetailLevelId } from "@/lib/constants";
+import { BOOKMARK_ASPECT_RATIO, BOOKMARK_STITCH_WIDTH, type DetailLevelId } from "@/lib/constants";
 import { generatePattern, type CropPercent, type PatternResult } from "@/lib/pattern-engine";
 import { parseOverlayDraftForServer } from "@/lib/overlay-draft";
 import type { TextOverlaySpec } from "@/lib/canvas-crop-text";
@@ -166,6 +166,67 @@ export type StoredPatternRowForZip = PatternRowForGeneration & {
   fabric_count?: unknown;
 };
 
+/**
+ * True when a stored pattern row is a bookmark (its generated grid has the 1/3 aspect) whose
+ * grid predates the fixed bookmark grid — its stored width is anything other than 32. Such rows
+ * exist for patterns created between the Bookmark shape's launch and the fixed-grid rule: their
+ * snapshot is a tier-width grid (80 × 240, 120 × 360, 200 × 600) even though the pattern's shape
+ * is Bookmark. The row itself is never rewritten; ZIP builders regenerate instead (below).
+ */
+export function isStaleBookmarkRow(row: { stitch_width?: unknown; stitch_height?: unknown }): boolean {
+  const w = Number(row.stitch_width);
+  const h = Number(row.stitch_height);
+  return (
+    Number.isFinite(w) &&
+    Number.isFinite(h) &&
+    w > 0 &&
+    h > 0 &&
+    w / h === BOOKMARK_ASPECT_RATIO &&
+    w !== BOOKMARK_STITCH_WIDTH
+  );
+}
+
+/**
+ * Regenerates a stale bookmark row's grid from its original image on the fixed 32 × 96 grid, so
+ * a ZIP built from the row exports at the bookmark size no matter when the pattern was created.
+ * Returns null when the row is not a stale bookmark (callers then use the stored snapshot), when
+ * the saved crop is unusable, or when regeneration fails — a failed regeneration falls back to
+ * the stored snapshot rather than breaking the download/purchase outright.
+ */
+export async function regenerateStaleBookmarkPattern(
+  row: StoredPatternRowForZip,
+  original: Buffer,
+): Promise<PatternResult | null> {
+  if (!isStaleBookmarkRow(row)) return null;
+  const crop = row.crop as PatternSettings["crop"] | undefined;
+  if (
+    !crop ||
+    typeof crop.x !== "number" ||
+    typeof crop.y !== "number" ||
+    typeof crop.width !== "number" ||
+    typeof crop.height !== "number"
+  ) {
+    return null;
+  }
+  try {
+    return await runPatternGeneration(
+      original,
+      {
+        title: String(row.title ?? "My Pattern"),
+        crop,
+        aspectRatio: BOOKMARK_ASPECT_RATIO,
+        stitchWidth: BOOKMARK_STITCH_WIDTH,
+        detailLevel: (row.difficulty_mode as PatternSettings["detailLevel"]) ?? "balanced",
+        fabricCount: Number(row.fabric_count ?? 14),
+      },
+      row,
+    );
+  } catch (e) {
+    console.warn("[pattern-service] stale bookmark regeneration failed; using stored snapshot", e);
+    return null;
+  }
+}
+
 /** Builds the normal single-pattern ZIP from the exact grid snapshot saved for a preview. */
 export async function buildStoredPatternZip(row: StoredPatternRowForZip): Promise<Buffer> {
   const snap = row.grid_json as Record<string, unknown> | null;
@@ -175,6 +236,29 @@ export async function buildStoredPatternZip(row: StoredPatternRowForZip): Promis
   if (!row.preview_image_url || !row.original_image_url) {
     throw new Error("Missing stored assets for this pattern.");
   }
+
+  const original = await downloadOriginalBufferForGeneration(row);
+  const currentWidth = Number(row.stitch_width);
+  const currentHeight = Number(row.stitch_height);
+  const settings: PatternSettings = {
+    title: String(row.title ?? "My Pattern"),
+    crop: row.crop as PatternSettings["crop"],
+    aspectRatio:
+      Number.isFinite(currentWidth) && Number.isFinite(currentHeight) && currentWidth > 0 && currentHeight > 0
+        ? currentWidth / currentHeight
+        : undefined,
+    stitchWidth: Number(row.stitch_width_setting ?? row.stitch_width ?? 120),
+    detailLevel: (row.difficulty_mode as PatternSettings["detailLevel"]) ?? "balanced",
+    fabricCount: Number(row.fabric_count ?? 14),
+  };
+
+  /**
+   * A bookmark pattern created before the fixed 32 × 96 grid shipped has a wider stored
+   * snapshot; exporting that snapshot would deliver the wrong size, so regenerate the grid
+   * from the original (the engine enforces the bookmark width) and package the fresh result.
+   */
+  const regenerated = await regenerateStaleBookmarkPattern(row, original);
+  if (regenerated) return buildZipForPattern(original, settings, regenerated);
 
   const supabase = createServiceRoleClient();
   const previewFile = await supabase.storage
@@ -201,21 +285,6 @@ export async function buildStoredPatternZip(row: StoredPatternRowForZip): Promis
     },
     previewPng,
   );
-
-  const original = await downloadOriginalBufferForGeneration(row);
-  const currentWidth = Number(row.stitch_width);
-  const currentHeight = Number(row.stitch_height);
-  const settings: PatternSettings = {
-    title: String(row.title ?? "My Pattern"),
-    crop: row.crop as PatternSettings["crop"],
-    aspectRatio:
-      Number.isFinite(currentWidth) && Number.isFinite(currentHeight) && currentWidth > 0 && currentHeight > 0
-        ? currentWidth / currentHeight
-        : undefined,
-    stitchWidth: Number(row.stitch_width_setting ?? row.stitch_width ?? 120),
-    detailLevel: (row.difficulty_mode as PatternSettings["detailLevel"]) ?? "balanced",
-    fabricCount: Number(row.fabric_count ?? 14),
-  };
 
   return buildZipForPattern(original, settings, hydrated);
 }

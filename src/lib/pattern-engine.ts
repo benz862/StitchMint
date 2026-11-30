@@ -1,6 +1,6 @@
 import sharp from "sharp";
 import { type RGB } from "@/lib/color";
-import { DETAIL_LEVELS, type DetailLevelId } from "@/lib/constants";
+import { BOOKMARK_ASPECT_RATIO, BOOKMARK_STITCH_WIDTH, DETAIL_LEVELS, type DetailLevelId } from "@/lib/constants";
 import { reduceConfetti, type GridCell } from "@/lib/confetti";
 import { assignSymbols, estimateSkeins, findNearestDmc, loadDmcThreads, type DmcThread } from "@/lib/dmc";
 import { kMeansPixels } from "@/lib/kmeans";
@@ -125,6 +125,16 @@ export async function generatePattern(input: PatternGenerateInput): Promise<Patt
   const maxColors = DETAIL_LEVELS[input.detailLevel].maxColors;
 
   /**
+   * Bookmark shape: the grid is always the fixed bookmark width, whatever width the caller
+   * asked for. A bookmark pattern created before that rule shipped still carries its old tier
+   * width (e.g. 120) in its stored settings, and every generation path — preview build, export
+   * regeneration, admin rebuild — must land on the same 32 × 96 grid (the height below derives
+   * from the aspect as usual: round(32 / (1/3)) = 96). Callers that deliberately build other
+   * sizes of a non-bookmark pattern are untouched, since only the 1/3 aspect triggers this.
+   */
+  const stitchWidth = input.aspectRatio === BOOKMARK_ASPECT_RATIO ? BOOKMARK_STITCH_WIDTH : input.stitchWidth;
+
+  /**
    * Crop original at full resolution (with white padding outside the photo), THEN merge text overlay so the
    * saved overlay coordinates (% of crop frame) map 1:1 to the same crop the user saw in the editor. Resize and
    * quantize happen after overlay is baked in.
@@ -143,10 +153,10 @@ export async function generatePattern(input: PatternGenerateInput): Promise<Patt
     }
   }
 
-  const stitchHeight = Math.max(40, Math.round(input.stitchWidth / input.aspectRatio));
+  const stitchHeight = Math.max(40, Math.round(stitchWidth / input.aspectRatio));
   let pipeline = sharp(cropBuffer)
     .resize({
-      width: input.stitchWidth,
+      width: stitchWidth,
       height: stitchHeight,
       fit: "cover",
       withoutEnlargement: false,

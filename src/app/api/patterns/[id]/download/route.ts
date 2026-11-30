@@ -5,6 +5,7 @@ import { createServiceRoleClient } from "@/lib/supabase/service-role";
 import {
   buildStoredPatternZip,
   createSignedDownloadUrl,
+  isStaleBookmarkRow,
   uploadZipPackage,
   type StoredPatternRowForZip,
 } from "@/lib/pattern-service";
@@ -31,6 +32,11 @@ export async function GET(_request: Request, ctx: { params: Promise<{ id: string
     try {
       let zipPath =
         row.payment_status === "paid" && typeof row.zip_file_url === "string" ? row.zip_file_url : null;
+
+      // A bookmark pattern paid before the fixed 32 × 96 grid shipped can still point at a ZIP
+      // built from its old tier-width snapshot; rebuild it (buildStoredPatternZip regenerates
+      // the grid) instead of serving the stale package.
+      if (zipPath && isStaleBookmarkRow(row)) zipPath = null;
 
       // Owners bypass payment and download expiry. Paid patterns reuse the ZIP
       // created at fulfillment. For an unpaid owner pattern, build the normal ZIP

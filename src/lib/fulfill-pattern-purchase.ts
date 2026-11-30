@@ -3,8 +3,10 @@ import {
   buildZipForPattern,
   downloadOriginalBufferForGeneration,
   hydratePatternFromSnapshot,
+  regenerateStaleBookmarkPattern,
   uploadZipPackage,
   type PatternSettings,
+  type StoredPatternRowForZip,
 } from "@/lib/pattern-service";
 import { STORAGE_BUCKETS } from "@/lib/buckets";
 import type { PatternResult } from "@/lib/pattern-engine";
@@ -81,7 +83,14 @@ export async function fulfillPatternPurchase(
     fabricCount: Number(pattern.fabric_count ?? 14),
   };
 
-  const zip = await buildZipForPattern(original, settings, hydrated);
+  /**
+   * A bookmark pattern created before the fixed 32 × 96 grid shipped still holds a wider
+   * snapshot; the purchased ZIP must deliver the bookmark size, so regenerate the grid from
+   * the original instead of packaging the stale snapshot. Non-bookmarks (and bookmarks
+   * already on the 32-wide grid) keep the exact snapshot the buyer previewed.
+   */
+  const regenerated = await regenerateStaleBookmarkPattern(pattern as StoredPatternRowForZip, original);
+  const zip = await buildZipForPattern(original, settings, regenerated ?? hydrated);
   const zipPath = await uploadZipPackage(patternId, zip);
 
   const expires = new Date();
