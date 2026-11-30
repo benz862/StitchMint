@@ -45,6 +45,16 @@ export const STITCH_WIDTHS = [
 
 export type StitchWidthId = (typeof STITCH_WIDTHS)[number]["id"];
 
+/**
+ * The Bookmark crop shape always stitches on this fixed grid — 2" × 6" on 16-count Aida —
+ * whatever pricing tier is chosen. The tier still sets the price and the detail level; only
+ * the grid is fixed. Batch Produce's bookmark run uses the same grid (BOOKMARK_ENGINE).
+ */
+export const BOOKMARK_STITCH_WIDTH = 32;
+export const BOOKMARK_STITCH_HEIGHT = 96;
+/** Width ÷ height of the fixed bookmark grid; equals the create flow's Bookmark aspect preset (1/3). */
+export const BOOKMARK_ASPECT_RATIO = BOOKMARK_STITCH_WIDTH / BOOKMARK_STITCH_HEIGHT;
+
 export const FABRIC_COUNTS = [
   { count: 14, label: "14-count Aida" },
   { count: 16, label: "16-count Aida" },

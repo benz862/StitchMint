@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import JSZip from "jszip";
 import sharp from "sharp";
 import { STORAGE_BUCKETS } from "@/lib/buckets";
+import { BOOKMARK_STITCH_HEIGHT, BOOKMARK_STITCH_WIDTH } from "@/lib/constants";
 import { buildAllSizesPatternZip } from "@/lib/owner-export";
 import type { CropPercent } from "@/lib/pattern-engine";
 import {
@@ -242,7 +243,11 @@ async function buildMiniZip(
  * bookmark always passes aspectRatio = 32/96, so every bookmark lands at exactly 32 × 96
  * regardless of the source image's shape.
  */
-export const BOOKMARK_ENGINE = { stitchWidth: 32, stitchHeight: 96, detailLevel: "beginner" } as const;
+export const BOOKMARK_ENGINE = {
+  stitchWidth: BOOKMARK_STITCH_WIDTH,
+  stitchHeight: BOOKMARK_STITCH_HEIGHT,
+  detailLevel: "beginner",
+} as const;
 
 /**
  * Resolve the bookmark's centered 1:3 crop frame (width:height = 1:3) from the stored

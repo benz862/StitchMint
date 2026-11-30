@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { PRICING_TIERS, type PricingTierId } from "@/config/pricing";
 import { tierCardFacts } from "@/lib/pricing-display";
-import { FABRIC_COUNTS } from "@/lib/constants";
+import { BOOKMARK_ASPECT_RATIO, BOOKMARK_STITCH_HEIGHT, BOOKMARK_STITCH_WIDTH, FABRIC_COUNTS } from "@/lib/constants";
 import { STORAGE_BUCKETS } from "@/lib/buckets";
 import type { TextTypography } from "@/lib/canvas-crop-text";
 import {
@@ -61,7 +61,10 @@ function StitchSimulationExample({
   const columns = tier.id === "basic" ? 8 : tier.id === "plus" ? 12 : 16;
   const rows = Math.max(6, Math.round(columns / aspect));
   const cells = Array.from({ length: columns * rows }, (_, index) => STITCH_EXAMPLE_COLORS[index % STITCH_EXAMPLE_COLORS.length]!);
-  const { widthIn, heightIn } = finishedSizeInches(tier.engine.stitchWidth, Math.round(tier.engine.stitchWidth / aspect), fabricCount);
+  /** Bookmark shape: the fixed 32 × 96 grid applies at every tier. */
+  const gridWidth = aspect === BOOKMARK_ASPECT_RATIO ? BOOKMARK_STITCH_WIDTH : tier.engine.stitchWidth;
+  const gridHeight = aspect === BOOKMARK_ASPECT_RATIO ? BOOKMARK_STITCH_HEIGHT : Math.round(tier.engine.stitchWidth / aspect);
+  const { widthIn, heightIn } = finishedSizeInches(gridWidth, gridHeight, fabricCount);
 
   return (
     <div className="grid gap-3 rounded-xl border border-line/80 bg-cream/55 p-3 sm:grid-cols-[104px_1fr] sm:items-center">
@@ -80,7 +83,7 @@ function StitchSimulationExample({
           </span>
         </div>
         <div>
-          <p className="text-xs font-medium text-ink">Example simulation: {tier.engine.stitchWidth} × {Math.round(tier.engine.stitchWidth / aspect)} stitches</p>
+          <p className="text-xs font-medium text-ink">Example simulation: {gridWidth} × {gridHeight} stitches</p>
           <p className="mt-1 text-xs leading-relaxed text-muted">
             About {widthIn.toFixed(2)} × {heightIn.toFixed(2)} in on {fabricCount}-count Aida. More stitches retain more detail from your photo.
           </p>
@@ -452,10 +455,13 @@ export function CreateFlow() {
   }, [step, imageUrl, mediaSize?.naturalWidth, mediaSize?.naturalHeight, aspect]);
 
   const stitchWidth = useMemo(() => {
+    /** Bookmark shape: the fixed 32-wide grid applies at every tier (the server enforces the same rule). */
+    if (aspect === BOOKMARK_ASPECT_RATIO) return BOOKMARK_STITCH_WIDTH;
     const tier = PRICING_TIERS.find((t) => t.id === pricingTierId);
     return tier?.engine.stitchWidth ?? 120;
-  }, [pricingTierId]);
+  }, [pricingTierId, aspect]);
   const stitchHeightGuess = useMemo(() => {
+    if (aspect === BOOKMARK_ASPECT_RATIO) return BOOKMARK_STITCH_HEIGHT;
     return Math.max(40, Math.round(stitchWidth / aspect));
   }, [aspect, stitchWidth]);
 

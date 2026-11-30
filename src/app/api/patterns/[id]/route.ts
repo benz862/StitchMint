@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import type { DetailLevelId } from "@/lib/constants";
-import { DETAIL_LEVELS } from "@/lib/constants";
+import { BOOKMARK_ASPECT_RATIO, BOOKMARK_STITCH_WIDTH, DETAIL_LEVELS } from "@/lib/constants";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { createServiceRoleClient } from "@/lib/supabase/service-role";
 import {
@@ -190,6 +190,15 @@ async function handlePatch(request: Request, ctx: { params: Promise<{ id: string
     return NextResponse.json({ error: "Invalid fabric count" }, { status: 400 });
   }
   const aspectRatio = normalizeOrientation(body.aspectRatio);
+
+  /**
+   * Bookmark shape: the grid is always 32 × 96 (2" × 6" on 16-count), whatever tier was chosen —
+   * the engine derives the 96 height from the 1/3 aspect. The tier still sets the price (already
+   * resolved above, before this override) and the detail level; only the stitch width is fixed.
+   */
+  if (aspectRatio === BOOKMARK_ASPECT_RATIO) {
+    stitchWidth = BOOKMARK_STITCH_WIDTH;
+  }
 
   const settings: PatternSettings = {
     title,

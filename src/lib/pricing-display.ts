@@ -1,5 +1,6 @@
 import type { PricingTierConfig } from "@/config/pricing";
 import type { DetailLevelId } from "@/lib/constants";
+import { BOOKMARK_ASPECT_RATIO, BOOKMARK_STITCH_HEIGHT, BOOKMARK_STITCH_WIDTH } from "@/lib/constants";
 import { finishedSizeInches, inchesToCm } from "@/lib/measurements";
 
 /** Defaults used outside the create flow, where a crop shape and fabric have not been selected yet. */
@@ -22,8 +23,9 @@ export function approximateFinishedSizeForTier(
   fabricCount = TIER_SIZE_REFERENCE_FABRIC_COUNT,
   aspect = TIER_SIZE_REFERENCE_ASPECT,
 ) {
-  const w = tier.engine.stitchWidth;
-  const h = referenceStitchHeight(w, aspect);
+  /** Bookmark shape: the fixed 32 × 96 grid applies at every tier. */
+  const w = aspect === BOOKMARK_ASPECT_RATIO ? BOOKMARK_STITCH_WIDTH : tier.engine.stitchWidth;
+  const h = aspect === BOOKMARK_ASPECT_RATIO ? BOOKMARK_STITCH_HEIGHT : referenceStitchHeight(w, aspect);
   return finishedSizeInches(w, h, fabricCount);
 }
 
@@ -39,6 +41,8 @@ export function tierFinishedSizeSummary(
 }
 
 export function tierStitchGridSummary(tier: PricingTierConfig, aspect = TIER_SIZE_REFERENCE_ASPECT): string {
+  /** Bookmark shape: the fixed 32 × 96 grid applies at every tier. */
+  if (aspect === BOOKMARK_ASPECT_RATIO) return `${BOOKMARK_STITCH_WIDTH} × ${BOOKMARK_STITCH_HEIGHT} stitch grid`;
   const w = tier.engine.stitchWidth;
   const h = referenceStitchHeight(w, aspect);
   return `${w} × ${h} stitch grid`;
