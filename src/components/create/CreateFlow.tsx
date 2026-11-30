@@ -28,6 +28,7 @@ const ASPECT_PRESETS = [
   { id: "portrait", label: "Portrait", value: 3 / 4 },
   { id: "landscape", label: "Landscape", value: 4 / 3 },
   { id: "square", label: "Square", value: 1 },
+  { id: "bookmark", label: "Bookmark", value: 1 / 3 },
 ] as const;
 
 /** A small, intentionally illustrative stitch grid shown before a customer chooses their detail tier. */

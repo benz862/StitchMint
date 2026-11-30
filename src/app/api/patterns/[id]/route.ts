@@ -24,7 +24,7 @@ function isDetailLevel(v: string): v is DetailLevelId {
   return v in DETAIL_LEVELS;
 }
 
-const ORIENTATION_PRESETS = [3 / 4, 1, 4 / 3] as const;
+const ORIENTATION_PRESETS = [1 / 3, 3 / 4, 1, 4 / 3] as const;
 
 /**
  * Accept older create-flow pages that do not send `aspectRatio` yet. Those pages can report a square crop
